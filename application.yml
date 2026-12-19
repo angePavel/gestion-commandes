@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: gestion-commandes
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/gestion_commandes
+    username: postgres
+    password: postgres
+    hikari:
+      # Piège d'entretien classique : la pool size par défaut de HikariCP est 10.
+      # "Augmenter le pool règle les problèmes de perf" -> FAUX dans la majorité des cas.
+      # Une pool trop grande peut saturer les connexions Postgres et dégrader les perfs
+      # (context switching, contention). On en reparle en étape 7.
+      maximum-pool-size: 10
+      minimum-idle: 5
+
+  jpa:
+    hibernate:
+      # PIÈGE MAJEUR : ddl-auto=update ou create ne doivent JAMAIS être utilisés en prod.
+      # On laisse Hibernate valider le schéma (validate) et c'est Flyway qui gère les
+      # migrations réelles. C'est une question quasi systématique en entretien.
+      ddl-auto: validate
+    open-in-view: false
+    # open-in-view=true (valeur par défaut Spring Boot !) garde la session Hibernate
+    # ouverte jusqu'au rendu de la vue -> permet le lazy-loading dans le controller,
+    # MAIS masque les problèmes de conception et peut coûter cher en connexions DB
+    # tenues trop longtemps. Le désactiver est une bonne pratique ET un point souvent
+    # demandé en entretien ("tu connais l'anti-pattern OSIV ?").
+    properties:
+      hibernate:
+        format_sql: true
+        # Permet de voir la valeur des paramètres liés aux "?" dans les logs SQL
+        show_sql: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: 8080
+
+logging:
+  level:
+    org.hibernate.SQL: debug
+    org.hibernate.orm.jdbc.bind: trace
+
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+  datasource:
+    url: jdbc:postgresql://localhost:5432/gestion_commandes_test
+  jpa:
+    hibernate:
+      ddl-auto: validate
